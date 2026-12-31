@@ -1,41 +1,85 @@
-# Arquitetura de Agentes NexIA — projeto de estudo e exemplo prático
+# NexIA Agent Architecture
 
-Projeto original de João Nunes / NexIA Conecta para aprender desenho de sistemas completos de agentes em produção com segurança, pela metodologia Learning to Learn dele: chunk, caso real, recall ativo, erro vira checklist, revisão espaçada.
+Desenho de sistemas completos de agentes em produção, com segurança, gate humano e prova antes de chamar de pronto.
 
-## Canal estudado
-Soheib Kiani (@soheibkiani), 7 vídeos públicos conferidos em 2026-12-31:
-1. Multi-Agent Systems Explained: How I'd Build an AI Hospital — 27:05
-2. When AI Fails: How to Trace and Fix the Invisible Bugs — 25:52
-3. Harness Engineering Full Course: Build Better AI Systems — 26:43
-4. How I Build AI Agents: A Complete Architecture Guide — 33:17
-5. The Secret to Reliable AI Agents: System Design Principles — 20:30
-6. Every RAG Technique Explained Visually — 46:02
-7. System Design Masterclass: Uber's Real-Time Architecture — 39:05
+Por João Nunes, NexIA Conecta. Transformo processos manuais em agentes de IA com controle humano, registro e evidência.
 
-Resumo do canal: arquitetura de agentes, harness, confiabilidade, RAG e system design, sempre com desenho visual e problema prático. Usar como mapa de estudo, sem copiar conteúdo.
+## O problema
 
-## Referências GitHub pesquisadas
-- OpenStriker: harness multiagente verification-first, Python sem dependências, gates bloqueantes.
-- ai-runtime-lab: fases executáveis de FSM, retry/idempotência, handoff, observabilidade e evals.
-- Galeata issue: handoff tipado entre agentes com evidência, dedup e permissão por papel.
-Referências são padrão de desenho; nenhum código copiado.
+Agente em produção não falha só no prompt. Falha na peça que ninguém desenha: permissão, estado, duplicidade, custo, falha no meio do caminho e ação irreversível sem gate.
 
-## Exemplo prático local
-`exemplo-local/` roda sem API e sem dado real: leitor de documento externo que nunca envia, classificador, redator, verificador independente, gate humano e envio idempotente.
+## A regra
 
-Rodar:
+Só separar um agente quando mudar pelo menos uma destas coisas:
+
+- permissão: quem lê documento externo não aperta enviar
+- contexto: cada especialista carrega só o que precisa
+- risco: ação que não desfaz fica isolada
+- custo: modelo barato classifica, modelo forte decide
+- prova: verificador com contexto limpo julga sem ter produzido
+
+Sem motivo, é função comum, não agente.
+
+## Arquitetura
+
+```text
+entrada com identidade e risco
+  -> supervisor com grafo e condição de pronto
+  -> especialistas por chunk
+  -> estado compartilhado: muitos leitores, um escritor
+  -> handoff verificável
+  -> fila e idempotência
+  -> verificador independente
+  -> gate humano
+  -> observabilidade e custo por tarefa
+```
+
+Ferramenta por classe de risco:
+
+| Classe | Exemplo | Regra |
+|---|---|---|
+| só lê | ler mensagem, consultar base | roda sozinho |
+| desfaz | salvar rascunho, criar tarefa | roda com log |
+| não desfaz | enviar, cobrar, apagar, publicar | só com gate humano |
+
+## Cases de estudo
+
+Sete exemplos executáveis, sem API e sem dado real, em `exemplos-7-videos/`:
+
+1. **Back office multiagente** — leitor que nunca envia, gate e idempotência bloqueando duplicado.
+2. **Trace de falha** — log por etapa para achar o bug invisível.
+3. **Harness de avaliação** — casos dourados medindo o agente antes de produção.
+4. **Ferramenta por risco** — enviar pede gate, ler roda livre com log.
+5. **Confiabilidade** — retry limitado com estado, sem loop infinito.
+6. **Recuperação com fonte** — busca por relevância devolvendo a fonte, não palpite.
+7. **Fila em tempo real** — prioridade para o urgente passar na frente.
+
+Exemplo completo em `exemplo-local/`: leitor, classificador, redator, verificador independente, gate humano e envio idempotente.
+
+## Rodar
+
 ```bash
-cd exemplo-local
+cd exemplos-7-videos
+python3 exemplos.py
+python3 -m unittest -v
+
+cd ../exemplo-local
 python3 src/agents.py
 python3 -m unittest discover -s tests -v
 ```
 
-Evidência local em 2026-12-31: execução OK, segundo envio bloqueado por duplicidade, 2 testes passando.
+## Critério de pronto
 
-## Arquitetura
-Entrada com identidade e risco → supervisor com grafo e condição de pronto → especialistas por chunk → estado com muitos leitores e um escritor → handoff verificável → fila e idempotência → verificador independente → gate humano → observabilidade e custo por tarefa.
+Nenhum desenho é pronto sem:
 
-Regra de divisão: só separar agente quando mudar permissão, contexto, risco, custo ou prova. Sem motivo, é função comum.
+- menor versão segura que já entrega valor
+- permissão mínima por agente
+- fonte da verdade nomeada
+- prova sem confiar na palavra do modelo
+- repetição sem duplicar efeito
+- custo por tarefa e quem paga a infraestrutura
+- rollback nomeado antes de ir para produção
 
-## Publicação
-Subir para GitHub só após gate do João em nome do repositório, público ou privado e licença. Antes de publicar: varredura de segredo, dado pessoal, cidade/família e prompt interno.
+## Método
+
+Chunk por vez, caso real primeiro, recall ativo, erro vira checklist, revisão espaçada. Aprender desenhando, quebrando, testando e corrigindo.
